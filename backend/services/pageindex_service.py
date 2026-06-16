@@ -101,7 +101,8 @@ def _build_demo_tree_index():
 
 
 # 知识库内容映射（模拟 PageIndex 的页面内容检索）
-KNOWLEDGE_CONTENT = {
+# 初始值为硬编码的演示数据，启动时会从 knowledge_base/*.md 文件加载/合并
+_HARDCODED_CONTENT = {
     "苹果类": """## 苹果类产品
 
 ### 烟台红富士苹果
@@ -295,6 +296,28 @@ A: 将水果与香蕉或苹果放在同一个保鲜袋中，常温放置1-2天�
 }
 
 
+def _load_knowledge_from_files() -> dict:
+    """从 knowledge_base/*.md 文件加载知识库内容，与硬编码数据合并"""
+    content = dict(_HARDCODED_CONTENT)
+    if os.path.isdir(KNOWLEDGE_BASE_DIR):
+        for filename in os.listdir(KNOWLEDGE_BASE_DIR):
+            if filename.endswith(".md"):
+                section = filename[:-3]  # 去掉 .md 后缀
+                filepath = os.path.join(KNOWLEDGE_BASE_DIR, filename)
+                try:
+                    with open(filepath, "r", encoding="utf-8") as f:
+                        file_content = f.read().strip()
+                    if file_content:
+                        content[section] = file_content
+                except Exception:
+                    pass  # 读取失败则跳过
+    return content
+
+
+# 启动时从文件加载知识库
+KNOWLEDGE_CONTENT = _load_knowledge_from_files()
+
+
 # 初始化树结构索引
 _tree_index = None
 
@@ -367,16 +390,29 @@ def retrieve_knowledge(query: str) -> str:
         if keyword in query_lower:
             matched_sections.update(sections)
 
+    # 动态匹配：遍历所有知识库章节，检查章节名或内容是否包含查询关键词
+    if not matched_sections:
+        for section_name, content in KNOWLEDGE_CONTENT.items():
+            # 匹配章节名
+            if section_name.lower() in query_lower or query_lower in section_name.lower():
+                matched_sections.add(section_name)
+                continue
+            # 匹配内容中的关键名词（取章节内 ### 标题作为关键词）
+            if "### " in content:
+                for line in content.split("\n"):
+                    if line.startswith("### "):
+                        fruit_name = line[4:].strip()
+                        if fruit_name.lower() in query_lower or query_lower in fruit_name.lower():
+                            matched_sections.add(section_name)
+                            break
+
     # 如果没有匹配到特定关键词，返回概览信息
     if not matched_sections:
-        return """我们提供以下水果产品：
-1. 苹果类：烟台红富士、陕西洛川、新疆阿克苏
-2. 柑橘类：赣南脐橙、广西砂糖橘、广西沃柑
-3. 热带水果：泰国金枕榴莲、海南芒果、泰国山竹
-4. 浆果类：丹东草莓、云南蓝莓、智利车厘子
-5. 瓜类水果：宁夏硒砂瓜、新疆哈密瓜
-
-您可以问我具体水果的价格、口感、产地等信息，也可以咨询保鲜方法和配送问题。"""
+        overview_lines = []
+        for i, (section_name, content) in enumerate(KNOWLEDGE_CONTENT.items(), 1):
+            fruit_count = content.count("### ")
+            overview_lines.append(f"{i}. {section_name}（{fruit_count} 个品种）" if fruit_count else f"{i}. {section_name}")
+        return "我们提供以下产品和服务：\n" + "\n".join(overview_lines) + "\n\n您可以问我具体水果的价格、口感、产地等信息，也可以咨询保鲜方法和配送问题。"
 
     # 拼接匹配到的知识库内容
     for section in matched_sections:

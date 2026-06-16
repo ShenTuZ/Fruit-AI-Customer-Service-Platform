@@ -39,7 +39,7 @@
       <template #header>
         <div class="card-header">
           <span>📝 系统 Prompt 编辑</span>
-          <el-button type="text" @click="resetPrompt">恢复默认</el-button>
+          <el-button link @click="resetPrompt">恢复默认</el-button>
         </div>
       </template>
 

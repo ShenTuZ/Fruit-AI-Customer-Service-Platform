@@ -49,7 +49,7 @@
       </el-form>
 
       <div class="login-footer">
-        <p>默认账号：admin / admin123</p>
+        <p>请联系管理员获取账号</p>
       </div>
     </div>
   </div>

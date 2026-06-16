@@ -1,10 +1,16 @@
 import json
+import logging
 import httpx
 from config import DEEPSEEK_API_KEY, DEEPSEEK_BASE_URL, DEEPSEEK_MODEL
+
+logger = logging.getLogger(__name__)
 
 
 async def chat_completion(messages: list) -> str:
     """调用 DeepSeek API 进行对话（非流式）"""
+    if not DEEPSEEK_API_KEY:
+        raise ValueError("DEEPSEEK_API_KEY 未配置，无法调用聊天服务")
+
     headers = {
         "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
         "Content-Type": "application/json"
@@ -25,11 +31,18 @@ async def chat_completion(messages: list) -> str:
         )
         response.raise_for_status()
         data = response.json()
-        return data["choices"][0]["message"]["content"]
+        choices = data.get("choices", [])
+        if not choices:
+            logger.error("DeepSeek API 返回空 choices: %s", data)
+            raise ValueError("AI 服务返回了空响应")
+        return choices[0].get("message", {}).get("content", "")
 
 
 async def chat_completion_stream(messages: list):
     """流式调用 DeepSeek API"""
+    if not DEEPSEEK_API_KEY:
+        raise ValueError("DEEPSEEK_API_KEY 未配置，无法调用聊天服务")
+
     headers = {
         "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
         "Content-Type": "application/json"
@@ -58,7 +71,10 @@ async def chat_completion_stream(messages: list):
                         break
                     try:
                         data = json.loads(data_str)
-                        delta = data["choices"][0].get("delta", {})
+                        choices = data.get("choices", [])
+                        if not choices:
+                            continue
+                        delta = choices[0].get("delta", {})
                         content = delta.get("content", "")
                         if content:
                             yield content

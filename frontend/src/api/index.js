@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { useUserStore } from '../stores/user'
+import router from '../router'
 
 const api = axios.create({
   baseURL: '/api',
@@ -10,6 +11,17 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const userStore = useUserStore()
   if (userStore.token) {
+    // 检查 token 是否过期（基于 JWT payload 中的 exp）
+    try {
+      const payload = JSON.parse(atob(userStore.token.split('.')[1]))
+      if (payload.exp && payload.exp * 1000 < Date.now()) {
+        userStore.logout()
+        router.push('/admin/login')
+        return Promise.reject(new Error('Token 已过期'))
+      }
+    } catch {
+      // token 格式异常，不阻塞请求
+    }
     config.headers.Authorization = `Bearer ${userStore.token}`
   }
   return config
@@ -20,9 +32,12 @@ api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
-      const userStore = useUserStore()
-      userStore.logout()
-      window.location.href = '/admin/login'
+      // 避免在登录页重复重定向
+      if (router.currentRoute.value.path !== '/admin/login') {
+        const userStore = useUserStore()
+        userStore.logout()
+        router.push('/admin/login')
+      }
     }
     return Promise.reject(err)
   }
@@ -34,9 +49,14 @@ export const sendMessage = (message, sessionId) =>
 
 // 流式聊天（SSE）
 export const sendMessageStream = async (message, sessionId, onChunk) => {
+  const userStore = useUserStore()
+  const headers = { 'Content-Type': 'application/json' }
+  if (userStore.token) {
+    headers['Authorization'] = `Bearer ${userStore.token}`
+  }
   const response = await fetch('/api/chat/stream', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({ message, session_id: sessionId }),
   })
 

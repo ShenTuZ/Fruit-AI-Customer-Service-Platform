@@ -7,6 +7,9 @@
         <h2>果果 - 水果客服</h2>
         <p>在线 · 有什么可以帮您？</p>
       </div>
+      <button v-if="isAdmin" class="back-btn" @click="router.push('/admin')">
+        ← 返回后台
+      </button>
       <button class="clear-btn" @click="clearChat" v-if="messages.length > 0">
         🗑️ 清空对话
       </button>
@@ -104,15 +107,22 @@
 
 <script setup>
 import { ref, nextTick, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { marked } from 'marked'
+import DOMPurify from 'dompurify'
 import { sendMessageStream, clearSession } from '../api'
+import { useUserStore } from '../stores/user'
+
+const router = useRouter()
+const userStore = useUserStore()
+const isAdmin = computed(() => !!userStore.token)
 
 const messages = ref([])
 const inputMessage = ref('')
 const loading = ref(false)
 const streamingContent = ref('')
 const messagesRef = ref(null)
-const sessionId = ref('session_' + Date.now())
+const sessionId = ref('session_' + crypto.randomUUID())
 
 const quickQuestions = [
   '你们有什么水果？',
@@ -138,7 +148,7 @@ marked.setOptions({
 
 function renderMarkdown(text) {
   if (!text) return ''
-  return marked(text)
+  return DOMPurify.sanitize(marked(text))
 }
 
 function scrollToBottom() {
@@ -157,7 +167,7 @@ async function clearChat() {
     // 忽略错误
   }
   messages.value = []
-  sessionId.value = 'session_' + Date.now()
+  sessionId.value = 'session_' + crypto.randomUUID()
 }
 
 // 生成推荐追问（基于对话上下文）
@@ -246,6 +256,23 @@ function sendQuickQuestion(q) {
 
 <style scoped>
 @import '../assets/css/chat.css';
+
+/* 顶部栏返回按钮 */
+.back-btn {
+  background: rgba(255,255,255,0.2);
+  border: 1px solid rgba(255,255,255,0.4);
+  color: white;
+  padding: 6px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: all 0.2s;
+  margin-left: auto;
+}
+
+.back-btn:hover {
+  background: rgba(255,255,255,0.35);
+}
 
 /* 顶部栏清空按钮 */
 .clear-btn {
