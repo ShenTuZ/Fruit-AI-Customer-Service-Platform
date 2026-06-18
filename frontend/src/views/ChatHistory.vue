@@ -55,6 +55,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { logger } from '../utils/logger'
 import { getChatLogs } from '../api'
 
 const logs = ref([])
@@ -66,7 +67,7 @@ async function loadLogs() {
     const res = await getChatLogs()
     logs.value = res.data.logs
   } catch (err) {
-    console.error('加载对话记录失败:', err)
+    logger.error('加载对话记录失败:', err)
   }
 }
 </script>

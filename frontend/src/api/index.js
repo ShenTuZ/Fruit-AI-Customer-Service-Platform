@@ -47,8 +47,8 @@ api.interceptors.response.use(
 export const sendMessage = (message, sessionId) =>
   api.post('/chat', { message, session_id: sessionId })
 
-// 流式聊天（SSE）
-export const sendMessageStream = async (message, sessionId, onChunk) => {
+// 流式聊天（SSE）— 支持 metadata 事件（RAG 来源）
+export const sendMessageStream = async (message, sessionId, onChunk, onMetadata) => {
   const userStore = useUserStore()
   const headers = { 'Content-Type': 'application/json' }
   if (userStore.token) {
@@ -82,6 +82,11 @@ export const sendMessageStream = async (message, sessionId, onChunk) => {
         if (data === '[DONE]') return
         try {
           const parsed = JSON.parse(data)
+          // RAG 来源元数据事件
+          if (parsed.type === 'metadata' && parsed.sources && onMetadata) {
+            onMetadata(parsed.sources)
+          }
+          // 内容块事件
           if (parsed.content) {
             onChunk(parsed.content)
           }
@@ -124,5 +129,14 @@ export const getConfig = () => api.get('/admin/config')
 export const updateApiKeyApi = (apiKey) => api.put('/admin/config/api-key', { api_key: apiKey })
 export const getPrompt = () => api.get('/admin/prompt')
 export const updatePromptApi = (prompt) => api.put('/admin/prompt', { prompt })
+
+// ===== RAG 管理 =====
+export const getRagStatus = () => api.get('/admin/rag/status')
+export const getRagHealth = () => api.get('/admin/rag/health')
+export const triggerReindex = () => api.post('/admin/rag/reindex')
+export const triggerReindexSection = (section) => api.post(`/admin/rag/reindex/${section}`)
+export const testRagSearch = (query, topK = 3) =>
+  api.get('/admin/rag/search-test', { params: { query, top_k: topK } })
+export const updateRagSettings = (settings) => api.put('/admin/rag/settings', settings)
 
 export default api

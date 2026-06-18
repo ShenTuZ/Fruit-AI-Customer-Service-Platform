@@ -43,6 +43,20 @@
             class="bubble markdown-body"
             v-html="renderMarkdown(msg.content)"
           ></div>
+          <!-- 参考来源 -->
+          <div v-if="msg.role === 'assistant' && msg.sources && msg.sources.length" class="sources">
+            <span class="sources-label">📖 参考来源：</span>
+            <el-tag
+              v-for="(s, si) in msg.sources"
+              :key="si"
+              size="small"
+              type="info"
+              effect="plain"
+              class="source-tag"
+            >
+              {{ s.source_file }} › {{ s.section_title }}
+            </el-tag>
+          </div>
           <!-- 用户消息：纯文本 -->
           <div v-else class="bubble">{{ msg.content }}</div>
           <!-- 推荐追问 -->
@@ -220,11 +234,19 @@ async function sendMessage() {
   scrollToBottom()
 
   const userMsg = text
+  let currentSources = []
   try {
-    await sendMessageStream(text, sessionId.value, (chunk) => {
-      streamingContent.value += chunk
-      scrollToBottom()
-    })
+    await sendMessageStream(
+      text,
+      sessionId.value,
+      (chunk) => {
+        streamingContent.value += chunk
+        scrollToBottom()
+      },
+      (sources) => {
+        currentSources = sources
+      },
+    )
 
     // 流式完成，将内容移到消息列表
     const suggestions = generateSuggestions(userMsg, streamingContent.value)
@@ -233,6 +255,7 @@ async function sendMessage() {
       content: streamingContent.value,
       time: formatTime(new Date()),
       suggestions,
+      sources: currentSources,
     })
   } catch (err) {
     messages.value.push({
@@ -427,6 +450,25 @@ function sendQuickQuestion(q) {
   border: none;
   border-top: 1px solid #ebeef5;
   margin: 8px 0;
+}
+
+/* 参考来源 */
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 0 4px;
+}
+
+.sources-label {
+  font-size: 12px;
+  color: #909399;
+}
+
+.source-tag {
+  font-size: 11px;
 }
 
 /* 流式输出光标 */

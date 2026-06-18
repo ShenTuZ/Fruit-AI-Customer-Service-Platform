@@ -1,20 +1,20 @@
 """
-PageIndex 检索服务
+知识库检索服务
+
+支持两种检索模式：
+1. RAG 向量检索（优先）：通过 Ollama bge-m3 + ChromaDB 进行语义检索
+2. 关键词匹配（降级）：当向量检索不可用时，回退到关键词映射
 
 工作流程：
-1. 将知识库 Markdown 文档通过 PageIndex 建立树结构索引
-2. 用户提问时，PageIndex 通过 LLM 推理遍历树结构，找到最相关的节点
-3. 返回相关节点的内容作为上下文，供 DeepSeek 生成最终回答
-
-PageIndex 的核心优势：
-- 无向量数据库：不需要 embedding 和向量索引
-- 无分块：文档按自然章节组织，不切块
-- 推理检索：LLM 推理遍历树结构，而非相似度搜索
-- 可追溯：每次检索都有明确的页面/章节引用
+- 用户提问 → 尝试 RAG 检索 → 成功则返回带来源标注的上下文
+- RAG 不可用 → 降级到关键词匹配 → 返回匹配的知识库内容
 """
 
 import os
-from config import PAGEINDEX_WORKSPACE, KNOWLEDGE_BASE_DIR
+import logging
+from config import PAGEINDEX_WORKSPACE, KNOWLEDGE_BASE_DIR, RAG_TOP_K, RAG_SIMILARITY_THRESHOLD
+
+logger = logging.getLogger(__name__)
 
 
 # 模拟 PageIndex 树结构（演示用，实际部署时使用真实 PageIndex SDK）
@@ -420,3 +420,70 @@ def retrieve_knowledge(query: str) -> str:
             results.append(KNOWLEDGE_CONTENT[section])
 
     return "\n\n---\n\n".join(results)
+
+
+async def retrieve_knowledge_rag(query: str, top_k: int = None) -> tuple[str, list[dict]]:
+    """
+    RAG 向量检索（优先模式）
+
+    Args:
+        query: 用户查询
+        top_k: 返回结果数量，默认使用配置值
+
+    Returns:
+        (context_str, sources_list)
+        - context_str: 带来源标注的知识库上下文
+        - sources_list: [{"source_file": str, "section_title": str, "score": float}]
+    """
+    if top_k is None:
+        top_k = RAG_TOP_K
+
+    try:
+        from services.vector_store import search
+        from services.embedding_service import check_ollama_health
+
+        # 检查 Ollama 是否可用
+        if not await check_ollama_health():
+            logger.info("Ollama 不可用, 降级到关键词检索")
+            context = retrieve_knowledge(query)
+            return context, []
+
+        # 向量检索
+        results = await search(query, top_k)
+
+        if not results:
+            logger.info("向量检索无结果, 降级到关键词检索")
+            context = retrieve_knowledge(query)
+            return context, []
+
+        # 过滤低分结果
+        filtered = [r for r in results if r["score"] >= RAG_SIMILARITY_THRESHOLD]
+        if not filtered:
+            logger.info("向量检索结果均低于阈值 %.2f, 降级到关键词检索", RAG_SIMILARITY_THRESHOLD)
+            context = retrieve_knowledge(query)
+            return context, []
+
+        # 构建带来源标注的上下文
+        context_parts = []
+        sources = []
+        for r in filtered:
+            meta = r.get("metadata", {})
+            source_file = meta.get("source_file", "未知")
+            section_title = meta.get("section_title", "未知")
+            score = r["score"]
+
+            context_parts.append(f"[来源: {source_file} - {section_title}]\n{r['text']}")
+            sources.append({
+                "source_file": source_file,
+                "section_title": section_title,
+                "score": round(score, 3),
+            })
+
+        context = "\n\n---\n\n".join(context_parts)
+        logger.info("RAG 检索成功: %d 个结果, 最高分 %.3f", len(filtered), filtered[0]["score"])
+        return context, sources
+
+    except Exception as e:
+        logger.warning("RAG 检索异常, 降级到关键词检索: %s", e)
+        context = retrieve_knowledge(query)
+        return context, []

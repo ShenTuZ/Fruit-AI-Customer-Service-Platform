@@ -31,6 +31,10 @@
           <el-icon><Setting /></el-icon>
           <span>系统设置</span>
         </el-menu-item>
+        <el-menu-item index="/admin/rag">
+          <el-icon><Cpu /></el-icon>
+          <span>RAG 设置</span>
+        </el-menu-item>
       </el-menu>
     </el-aside>
 
@@ -84,6 +88,7 @@ const currentPageTitle = computed(() => {
     '/admin/knowledge': '知识库管理',
     '/admin/chat-logs': '对话记录',
     '/admin/settings': '系统设置',
+    '/admin/rag': 'RAG 设置',
   }
   return map[route.path] || '首页'
 })

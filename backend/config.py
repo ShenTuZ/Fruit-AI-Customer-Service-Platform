@@ -40,6 +40,18 @@ if not ADMIN_PASSWORD or ADMIN_PASSWORD in ("", "change-this-password", "admin12
 PAGEINDEX_WORKSPACE = os.path.join(os.path.dirname(__file__), "knowledge_base", "pageindex_trees")
 KNOWLEDGE_BASE_DIR = os.path.join(os.path.dirname(__file__), "knowledge_base")
 
+# Ollama 配置
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+
+# ChromaDB 配置
+CHROMA_DB_DIR = os.path.join(os.path.dirname(__file__), "chroma_db")
+
+# RAG 配置
+CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "500"))
+CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "100"))
+RAG_TOP_K = int(os.getenv("RAG_TOP_K", "3"))
+RAG_SIMILARITY_THRESHOLD = float(os.getenv("RAG_SIMILARITY_THRESHOLD", "0.3"))
+
 # 服务配置
 HOST = os.getenv("HOST", "127.0.0.1")
 PORT = int(os.getenv("PORT", "8000"))

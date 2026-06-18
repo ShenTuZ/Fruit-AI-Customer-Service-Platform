@@ -38,6 +38,11 @@ const routes = [
         name: 'SystemSettings',
         component: () => import('../views/SystemSettings.vue'),
       },
+      {
+        path: 'rag',
+        name: 'RagSettings',
+        component: () => import('../views/RagSettings.vue'),
+      },
     ],
   },
 ]
@@ -52,10 +57,21 @@ router.beforeEach((to, from, next) => {
   if (to.meta.requiresAuth) {
     const userStore = useUserStore()
     if (!userStore.token) {
-      next('/admin/login')
-    } else {
-      next()
+      return next('/admin/login')
     }
+    // 检查 JWT 是否过期
+    try {
+      const payload = JSON.parse(atob(userStore.token.split('.')[1]))
+      if (payload.exp && payload.exp * 1000 < Date.now()) {
+        userStore.logout()
+        return next('/admin/login')
+      }
+    } catch {
+      // token 格式异常，视为无效
+      userStore.logout()
+      return next('/admin/login')
+    }
+    next()
   } else {
     next()
   }

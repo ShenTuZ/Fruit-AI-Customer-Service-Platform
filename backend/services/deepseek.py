@@ -33,7 +33,7 @@ async def chat_completion(messages: list) -> str:
         data = response.json()
         choices = data.get("choices", [])
         if not choices:
-            logger.error("DeepSeek API 返回空 choices: %s", data)
+            logger.error("DeepSeek API 返回空 choices")
             raise ValueError("AI 服务返回了空响应")
         return choices[0].get("message", {}).get("content", "")
 

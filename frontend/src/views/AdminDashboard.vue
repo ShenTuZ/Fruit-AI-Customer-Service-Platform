@@ -2,7 +2,7 @@
   <div class="dashboard">
     <!-- 统计卡片 -->
     <el-row :gutter="20" class="stats-row">
-      <el-col :span="6">
+      <el-col :span="4">
         <el-card shadow="hover" class="stat-card">
           <div class="stat-icon" style="background: #67c23a;">🍎</div>
           <div class="stat-info">
@@ -11,7 +11,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :span="4">
         <el-card shadow="hover" class="stat-card">
           <div class="stat-icon" style="background: #409eff;">📚</div>
           <div class="stat-info">
@@ -20,7 +20,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :span="4">
         <el-card shadow="hover" class="stat-card">
           <div class="stat-icon" style="background: #e6a23c;">💬</div>
           <div class="stat-info">
@@ -29,7 +29,25 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :span="4">
+        <el-card shadow="hover" class="stat-card">
+          <div class="stat-icon" style="background: #9b59b6;">🧩</div>
+          <div class="stat-info">
+            <div class="stat-value">{{ stats.rag?.total_chunks || 0 }}</div>
+            <div class="stat-label">向量索引</div>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="4">
+        <el-card shadow="hover" class="stat-card">
+          <div class="stat-icon" style="background: #3498db;">🧠</div>
+          <div class="stat-info">
+            <div class="stat-value">{{ stats.rag?.model_name || 'bge-m3' }}</div>
+            <div class="stat-label">Embedding</div>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="4">
         <el-card shadow="hover" class="stat-card">
           <div class="stat-icon" style="background: #f56c6c;">🔑</div>
           <div class="stat-info">
@@ -50,7 +68,7 @@
           <el-descriptions :column="1" border>
             <el-descriptions-item label="AI 模型">{{ config.model }}</el-descriptions-item>
             <el-descriptions-item label="API Key">{{ config.api_key_preview }}</el-descriptions-item>
-            <el-descriptions-item label="检索引擎">PageIndex (向量无关RAG)</el-descriptions-item>
+            <el-descriptions-item label="检索引擎">ChromaDB + Ollama bge-m3 (RAG)</el-descriptions-item>
             <el-descriptions-item label="后端框架">FastAPI</el-descriptions-item>
             <el-descriptions-item label="前端框架">Vue 3 + Element Plus</el-descriptions-item>
           </el-descriptions>
@@ -106,6 +124,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { logger } from '../utils/logger'
 import { getDashboard, getTree, getConfig } from '../api'
 
 const stats = ref({ total_fruits: 0, total_categories: 0, total_sessions: 0 })
@@ -123,7 +142,7 @@ onMounted(async () => {
     treeData.value = treeRes.data.nodes || []
     config.value = configRes.data
   } catch (err) {
-    console.error('加载仪表盘数据失败:', err)
+    logger.error('加载仪表盘数据失败:', err)
   }
 })
 </script>

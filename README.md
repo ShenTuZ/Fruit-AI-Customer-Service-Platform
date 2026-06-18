@@ -69,7 +69,7 @@ npm run dev
 
 - **客户聊天**: http://localhost:3000
 - **管理员后台**: http://localhost:3000/admin
-- **默认管理员账号**: admin / admin123
+- **管理员账号**: 请在 `.env` 中配置 `ADMIN_PASSWORD`
 
 ## 目录结构
 

@@ -69,8 +69,8 @@ async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends
 
     if form_data.username != ADMIN_USERNAME or form_data.password != ADMIN_PASSWORD:
         _login_attempts[client_ip].append(now)
-        logger.warning("登录失败: 用户名=%s, IP=%s, 剩余尝试=%d",
-                        form_data.username, client_ip,
+        logger.warning("登录失败: IP=%s, 剩余尝试=%d",
+                        client_ip,
                         MAX_LOGIN_ATTEMPTS - len(_login_attempts[client_ip]))
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

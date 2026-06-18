@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 import os
 
 from routers import chat, auth, admin
+import database
 
 # 配置日志
 logging.basicConfig(
@@ -20,9 +21,43 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="水果客服智能体 API",
-    description="基于 DeepSeek + PageIndex 的 AI 水果客服系统",
-    version="1.0.0",
+    description="基于 DeepSeek + RAG 的 AI 水果客服系统",
+    version="2.0.0",
 )
+
+
+@app.on_event("startup")
+async def startup_event():
+    """应用启动时初始化数据库和向量索引"""
+    database.init_db()
+    logger.info("SQLite 数据库初始化完成")
+
+    # 检查 Ollama 状态
+    from services.embedding_service import check_ollama_health
+    ollama_ok = await check_ollama_health()
+    if ollama_ok:
+        logger.info("Ollama 服务可用 (bge-m3)")
+        # 启动时检查向量索引，如果为空则自动构建
+        from services.vector_store import get_collection_stats
+        stats = await get_collection_stats()
+        if stats["total_chunks"] == 0:
+            logger.info("向量索引为空, 将在后台自动构建...")
+            import asyncio
+            asyncio.create_task(_auto_build_index())
+        else:
+            logger.info("向量索引就绪: %d 个文档块, %d 个知识文件", stats["total_chunks"], stats["file_count"])
+    else:
+        logger.warning("Ollama 服务不可用, RAG 检索将降级为关键词匹配模式")
+
+
+async def _auto_build_index():
+    """后台自动构建向量索引"""
+    try:
+        from services.index_manager import reindex_all
+        await reindex_all()
+        logger.info("自动构建向量索引完成")
+    except Exception as e:
+        logger.error("自动构建向量索引失败: %s", e)
 
 # CORS 配置（开发环境允许 localhost，生产环境请指定具体域名）
 ALLOWED_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://localhost:5173").split(",")
@@ -38,11 +73,9 @@ app.add_middleware(
 # 健康检查（必须在静态文件挂载之前）
 @app.get("/api/health")
 async def health_check():
-    from config import DEEPSEEK_API_KEY
     return {
         "status": "ok",
         "service": "水果客服智能体",
-        "api_key_configured": bool(DEEPSEEK_API_KEY),
     }
 
 

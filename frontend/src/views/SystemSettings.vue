@@ -67,6 +67,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { logger } from '../utils/logger'
 import { ElMessage } from 'element-plus'
 import { getConfig, getPrompt, updateApiKeyApi, updatePromptApi } from '../api'
 
@@ -117,7 +118,7 @@ async function loadConfig() {
     currentKeyPreview.value = res.data.api_key_preview
     apiKeySet.value = res.data.api_key_set
   } catch (err) {
-    console.error('加载配置失败:', err)
+    logger.error('加载配置失败:', err)
   }
 }
 
@@ -126,7 +127,7 @@ async function loadPrompt() {
     const res = await getPrompt()
     currentPrompt.value = res.data.prompt
   } catch (err) {
-    console.error('加载 Prompt 失败:', err)
+    logger.error('加载 Prompt 失败:', err)
   }
 }
 

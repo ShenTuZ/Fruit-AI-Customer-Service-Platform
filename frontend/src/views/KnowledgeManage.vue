@@ -29,6 +29,9 @@
             </el-tag>
           </div>
           <div class="section-actions">
+            <el-button size="small" type="success" @click="reindexSection(item.section)" :loading="reindexingSection === item.section">
+              <el-icon><Refresh /></el-icon> 重建索引
+            </el-button>
             <el-button size="small" type="primary" @click="editSection(item)">
               <el-icon><Edit /></el-icon> 编辑
             </el-button>
@@ -83,12 +86,14 @@ import {
   updateKnowledge,
   addKnowledge,
   deleteKnowledge,
+  triggerReindexSection,
 } from '../api'
 
 const sections = ref([])
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const saving = ref(false)
+const reindexingSection = ref(null)
 
 const editForm = ref({
   section: '',
@@ -167,6 +172,18 @@ async function deleteSection(section) {
     if (err !== 'cancel') {
       ElMessage.error('删除失败')
     }
+  }
+}
+
+async function reindexSection(section) {
+  reindexingSection.value = section
+  try {
+    const res = await triggerReindexSection(section)
+    ElMessage.success(`「${section}」索引重建完成`)
+  } catch (err) {
+    ElMessage.error('重建索引失败: ' + (err.response?.data?.detail || err.message))
+  } finally {
+    reindexingSection.value = null
   }
 }
 </script>
